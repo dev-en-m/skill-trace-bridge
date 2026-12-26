@@ -18,6 +18,7 @@ type Skill struct {
 	Name        string `yaml:"name"`
 	Description string `yaml:"description"`
 	Dir         string `yaml:"-"`
+	Hash        string `yaml:"-"`
 }
 
 func discoverSkills(root string) ([]Skill, error) {
@@ -67,6 +68,7 @@ func loadSkill(ctx context.Context, s Skill) error {
 		attribute.String("gen_ai.skill.name", s.Name),
 		attribute.String("gen_ai.skill.description", s.Description),
 		attribute.String("gen_ai.skill.source.uri", "file://"+abs),
+		attribute.String("skillbridge.skill.content_hash", s.Hash),
 	))
 	defer span.End()
 
@@ -76,4 +78,16 @@ func loadSkill(ctx context.Context, s Skill) error {
 		return err
 	}
 	return nil
+}
+
+// installedSkills lists every folder under root, valid or not: the "class list".
+func installedSkills(root string) []string {
+	dirs, _ := filepath.Glob(filepath.Join(root, "*", ""))
+	var names []string
+	for _, d := range dirs {
+		if info, err := os.Stat(d); err == nil && info.IsDir() {
+			names = append(names, filepath.Base(d))
+		}
+	}
+	return names
 }

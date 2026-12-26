@@ -30,6 +30,12 @@ func main() {
 		log.Fatal(err)
 	}
 
+	for i := range skills {
+		if skills[i].Hash, err = hashSkill(skills[i].Dir); err != nil {
+			log.Fatal(err)
+		}
+	}
+
 	// The main trip starts. ctx is the ticket that says "you belong to this trip".
 	ctx, run := tracer.Start(context.Background(), "invoke_agent fake-agent",
 		trace.WithAttributes(
@@ -38,6 +44,18 @@ func main() {
 		))
 	defer run.End()
 
+	var catalog []string
+	for _, s := range skills {
+		catalog = append(catalog, s.Name+"@"+s.Hash)
+	}
+	installed := installedSkills(".agents/skills")
+	run.SetAttributes(
+		attribute.StringSlice("skillbridge.skills.installed", installed),
+		attribute.StringSlice("skillbridge.skills.catalog", catalog),
+		attribute.Int("skillbridge.skills.installed_count", len(installed)),
+		attribute.Int("skillbridge.skills.catalog_count", len(catalog)),
+	)
+
 	readCatalog(ctx)
 
 	if s, ok := pickSkill(ctx, "refund", skills); ok {
@@ -45,11 +63,7 @@ func main() {
 			log.Println("load failed:", err)
 		}
 	}
-	if s, ok := pickSkill(ctx, "invoice", skills); ok {
-		if err := loadSkill(ctx, s); err != nil {
-			log.Print(err)
-		}
-	}
+
 }
 
 // Ticket booth: gives a ticket (span) to each passenger. All tickets go to the depot on the map.
